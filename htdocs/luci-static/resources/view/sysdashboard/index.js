@@ -191,7 +191,7 @@ function loadTraffic(data,choice,window){
  return Promise.all([L.resolveDefault(trafficRPC(device,typeof window==='number'?window:TRAFFIC_WINDOW_MS),null),loadDocker(),loadZones(),loadWireless()]).then(function(results){return data.slice(0,10).concat(results);});
 }
 // Generated from Makefile; generate-version.sh refreshes this on build/deploy.
-var VERSION='1.1.0'; // @sysdashboard-version
+var VERSION='1.1.1'; // @sysdashboard-version
 var NS='http://www.w3.org/2000/svg', WINDOW_MS=5*60*1000, TRAFFIC_WINDOW_MS=1*60*1000;
 var TRAFFIC_WINDOWS=[[60000,_('1 min','sysdashboard')],[300000,_('5 min','sysdashboard')],[600000,_('10 min','sysdashboard')],[1800000,_('30 min','sysdashboard')],[3600000,_('1 hour','sysdashboard')]];
 function savedWindow(){
@@ -483,6 +483,12 @@ return view.extend({
   }else if(kind==='ports'){
    icon.appendChild(svg('path',{d:'M3.5 5.5h17v12h-4.5v2.5h-8v-2.5H3.5Z'}));
    icon.appendChild(svg('path',{d:'M7.5 5.5v5M10.5 5.5v5M13.5 5.5v5M16.5 5.5v5'}));
+  }else if(kind==='docker'){
+   icon.appendChild(svg('rect',{x:6.6,y:9.4,width:3,height:3,rx:.4}));
+   icon.appendChild(svg('rect',{x:10.2,y:9.4,width:3,height:3,rx:.4}));
+   icon.appendChild(svg('rect',{x:13.8,y:9.4,width:3,height:3,rx:.4}));
+   icon.appendChild(svg('rect',{x:10.2,y:5.8,width:3,height:3,rx:.4}));
+   icon.appendChild(svg('path',{d:'M3.6 13.2h16.8v2.8a4.6 4.6 0 0 1-4.6 4.6H8.2a4.6 4.6 0 0 1-4.6-4.6Z'}));
   }else{
    icon.appendChild(svg('circle',{cx:12,cy:12,r:9}));
    icon.appendChild(svg('circle',{cx:12,cy:12,r:3,fill:'currentColor',stroke:'none'}));
@@ -688,7 +694,7 @@ function renderPublicIPv4(){
   return icon;
  }
  var dockerCard=E('section',{class:'hd-card hd-docker-card',hidden:''},[
-  E('div',{class:'hd-card-head'},[E('div',{},[E('h3',{},_('Docker status','sysdashboard'))]),field('dockerCount','hd-label')]),field('dockerList','hd-docker-list')
+  E('div',{class:'hd-card-head'},[E('div',{class:'hd-card-title'},[metricIcon('docker'),E('h3',{},'Docker')]),field('dockerCount','hd-label')]),field('dockerList','hd-docker-list')
  ]);
  var wirelessHeading=E('h3',{},_('Wireless status','sysdashboard'));
  var wirelessBack=E('button',{type:'button',class:'hd-back',hidden:'',title:_('Back','sysdashboard'),'aria-label':_('Back','sysdashboard'),click:function(){closeWirelessDetail();}},backArrow());

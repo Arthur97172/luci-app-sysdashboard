@@ -190,10 +190,6 @@ msgid "Docker service unavailable"
 msgstr ""
 
 msgctxt "sysdashboard"
-msgid "Docker status"
-msgstr ""
-
-msgctxt "sysdashboard"
 msgid "Down"
 msgstr ""
 

@@ -192,10 +192,6 @@ msgid "Docker service unavailable"
 msgstr "Docker 服务不可用"
 
 msgctxt "sysdashboard"
-msgid "Docker status"
-msgstr "Docker 状态"
-
-msgctxt "sysdashboard"
 msgid "Down"
 msgstr "下载"
 
