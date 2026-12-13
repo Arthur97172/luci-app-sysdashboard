@@ -224,7 +224,11 @@
 .hd .hd-container-name::-webkit-scrollbar { display: none; }
 .hd .hd-container-name:focus-visible { outline: 1px solid var(--hd-blue); outline-offset: 2px; }
 .hd .hd-container-name-text { display: inline-block; white-space: nowrap; }
-.hd .hd-container-state { flex: 0 0 6.5em; margin-left: auto; padding: 2px 5px; border: 1px solid currentColor; border-radius: 5px; text-align: center; font-size: 10px; font-weight: 400; white-space: nowrap; }
+.hd .hd-container-state { display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: 0 0 6.5em; margin-left: auto; padding: 2px 5px; border: 1px solid currentColor; border-radius: 5px; text-align: center; font-size: 10px; font-weight: 400; white-space: nowrap; }
+.hd .hd-container-link { color: var(--hd-success); text-decoration: none; cursor: pointer; }
+.hd .hd-container-link:hover { background: var(--hd-success-bg); }
+.hd .hd-container-link:focus-visible { outline: 1px solid var(--hd-blue); outline-offset: 2px; }
+.hd .hd-container-external { font-size: 9px; opacity: .75; }
 .hd .hd-container-running { color: var(--hd-success); }
 .hd .hd-container-error { color: var(--hd-error); }
 .hd .hd-container-stopped, .hd .hd-container-stopped .hd-container-name, .hd .hd-container-stopped .hd-container-state { color: var(--hd-muted); }

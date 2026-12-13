@@ -33,6 +33,75 @@ function loadPorts(){
   });
  });
 }
+var dockerWebPorts=[80,443,8080,8081,8000,3000,5000,9000,9080,8090,8888,8443,8181,10000,8123,32400];
+function dockerPortNumber(key){
+ var match=/^([0-9]+)\/(tcp|udp)$/.exec(key||'');
+ return match&&match[2]==='tcp'?parseInt(match[1],10):0;
+}
+function dockerPortRank(port){
+ var index=dockerWebPorts.indexOf(port);
+ return index<0?dockerWebPorts.length:index;
+}
+function dockerPublished(item){
+ var best=null;
+ [item.ports,item.bindings].forEach(function(map){
+  if(!map||typeof map!=='object')return;
+  Object.keys(map).forEach(function(key){
+   var port=dockerPortNumber(key);
+   if(!port||!Array.isArray(map[key]))return;
+   map[key].forEach(function(binding){
+    var host=binding&&parseInt(binding.HostPort,10);
+    if(!host)return;
+    var rank=dockerPortRank(port),loopback=binding.HostIp==='127.0.0.1'||binding.HostIp==='::1';
+    if(!best||(best.loopback&&!loopback)||(best.loopback===loopback&&(rank<best.rank||(rank===best.rank&&host<best.host))))best={port:port,host:host,rank:rank,loopback:loopback};
+   });
+  });
+ });
+ return best;
+}
+function dockerExposedPort(item){
+ var exposed=item.exposedPorts;
+ if(!exposed||typeof exposed!=='object')return 0;
+ var ports=[];
+ Object.keys(exposed).forEach(function(key){
+  var port=dockerPortNumber(key);
+  if(port)ports.push(port);
+ });
+ ports.sort(function(a,b){return dockerPortRank(a)-dockerPortRank(b)||a-b;});
+ return ports[0]||0;
+}
+function dockerContainerAddress(item){
+ var networks=item.networks,address='',ipv6='';
+ if(!networks||typeof networks!=='object')return '';
+ Object.keys(networks).forEach(function(name){
+  var entry=networks[name]||{};
+  if(!address&&typeof entry.IPAddress==='string'&&entry.IPAddress)address=entry.IPAddress;
+  else if(!ipv6&&typeof entry.GlobalIPv6Address==='string'&&entry.GlobalIPv6Address)ipv6=entry.GlobalIPv6Address;
+ });
+ return address||ipv6;
+}
+function dockerUrlHost(host){
+ return host.indexOf(':')>=0&&host.charAt(0)!=='['?'['+host+']':host;
+}
+function dockerWebUrl(item){
+ if(item.kind!=='running'||!location.hostname)return '';
+ var published=dockerPublished(item),port=0,secure=false,host=dockerUrlHost(location.hostname);
+ if(published){
+  port=published.host;
+  secure=published.port===443||published.port===8443;
+ }else{
+  port=dockerExposedPort(item);
+  if(!port)return '';
+  if(item.networkMode!=='host'){
+   var address=dockerContainerAddress(item);
+   if(!address)return '';
+   host=dockerUrlHost(address);
+  }
+  secure=port===443||port===8443;
+ }
+ if(!port)return '';
+ return (secure?'https://':'http://')+host+':'+port+'/';
+}
 function parseDocker(output){
  var lines=output.trim().split('\n'),state=lines.shift();
  if(state==='absent'||state==='unavailable')return {state:state,containers:[]};
@@ -40,11 +109,15 @@ function parseDocker(output){
  var containers=lines.filter(Boolean).map(function(line){
   var item=JSON.parse(line);
   if(typeof item.name!=='string'||typeof item.state!=='string'||typeof item.status!=='string')throw new Error('Invalid container');
+  var name=item.name.charAt(0)==='/'?item.name.slice(1):item.name;
+  var health=typeof item.health==='string'?item.health:'';
   var stopped=['created','exited','paused','removing'].includes(item.state);
-  var kind=stopped?'stopped':item.state==='running'&&!/unhealthy|health: starting/i.test(item.status)?'running':'error';
+  var kind=stopped?'stopped':item.state==='running'&&health!=='unhealthy'&&health!=='starting'?'running':'error';
   var label={created:_('Created','sysdashboard'),exited:_('Stopped','sysdashboard'),paused:_('Paused','sysdashboard'),removing:_('Removing','sysdashboard'),restarting:_('Restarting','sysdashboard'),dead:_('Error','sysdashboard')}[item.state];
-  if(item.state==='running')label=/unhealthy/i.test(item.status)?_('Unhealthy','sysdashboard'):/health: starting/i.test(item.status)?_('Starting','sysdashboard'):_('Running','sysdashboard');
-  return {name:item.name,kind:kind,label:label||_('Unknown state','sysdashboard'),status:item.status};
+  if(item.state==='running')label=health==='unhealthy'?_('Unhealthy','sysdashboard'):health==='starting'?_('Starting','sysdashboard'):_('Running','sysdashboard');
+  var container={name:name,kind:kind,label:label||_('Unknown state','sysdashboard'),status:item.status};
+  container.url=dockerWebUrl({kind:kind,networkMode:item.networkMode,networks:item.networks,exposedPorts:item.exposedPorts,ports:item.ports,bindings:item.bindings});
+  return container;
  }).sort(function(a,b){return a.name.localeCompare(b.name,'en',{numeric:true});});
  return {state:'ok',containers:containers};
 }
@@ -118,7 +191,7 @@ function loadTraffic(data,choice,window){
  return Promise.all([L.resolveDefault(trafficRPC(device,typeof window==='number'?window:TRAFFIC_WINDOW_MS),null),loadDocker(),loadZones(),loadWireless()]).then(function(results){return data.slice(0,10).concat(results);});
 }
 // Generated from Makefile; generate-version.sh refreshes this on build/deploy.
-var VERSION='1.0.2'; // @sysdashboard-version
+var VERSION='1.1.0'; // @sysdashboard-version
 var NS='http://www.w3.org/2000/svg', WINDOW_MS=5*60*1000, TRAFFIC_WINDOW_MS=1*60*1000;
 var TRAFFIC_WINDOWS=[[60000,_('1 min','sysdashboard')],[300000,_('5 min','sysdashboard')],[600000,_('10 min','sysdashboard')],[1800000,_('30 min','sysdashboard')],[3600000,_('1 hour','sysdashboard')]];
 function savedWindow(){
@@ -653,8 +726,9 @@ function renderPublicIPv4(){
   if(!data.containers.length){text(refs.dockerList,_('No containers','sysdashboard'));return;}
   data.containers.forEach(function(container){
    var label=container.label||(container.kind==='running'?_('Running','sysdashboard'):container.kind==='stopped'?_('Not running','sysdashboard'):_('Error','sysdashboard'));
+   var state=container.url?E('a',{class:'hd-container-state hd-container-link',href:container.url,target:'_blank',rel:'noopener noreferrer',title:container.url,'aria-label':container.name+': '+label},[label,E('span',{class:'hd-container-external','aria-hidden':'true'},'↗')]):E('span',{class:'hd-container-state'},label);
    refs.dockerList.appendChild(E('div',{class:'hd-container hd-container-'+container.kind,'aria-label':container.name+': '+label},[
-    E('span',{class:'hd-container-name',tabindex:'0','aria-label':container.name},[E('span',{class:'hd-container-name-text'},container.name)]),E('span',{class:'hd-container-state'},label)
+    E('span',{class:'hd-container-name',tabindex:'0','aria-label':container.name},[E('span',{class:'hd-container-name-text'},container.name)]),state
    ]));
   });
   if(dockerNameObserver)refs.dockerList.querySelectorAll('.hd-container-name').forEach(function(name){dockerNameObserver.observe(name);});
