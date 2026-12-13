@@ -118,7 +118,7 @@ function loadTraffic(data,choice,window){
  return Promise.all([L.resolveDefault(trafficRPC(device,typeof window==='number'?window:TRAFFIC_WINDOW_MS),null),loadDocker(),loadZones(),loadWireless()]).then(function(results){return data.slice(0,10).concat(results);});
 }
 // Generated from Makefile; generate-version.sh refreshes this on build/deploy.
-var VERSION='1.0.1'; // @sysdashboard-version
+var VERSION='1.0.2'; // @sysdashboard-version
 var NS='http://www.w3.org/2000/svg', WINDOW_MS=5*60*1000, TRAFFIC_WINDOW_MS=1*60*1000;
 var TRAFFIC_WINDOWS=[[60000,_('1 min','sysdashboard')],[300000,_('5 min','sysdashboard')],[600000,_('10 min','sysdashboard')],[1800000,_('30 min','sysdashboard')],[3600000,_('1 hour','sysdashboard')]];
 function savedWindow(){
@@ -511,14 +511,14 @@ return view.extend({
   copying.then(function(){feedback(_('IP address copied','sysdashboard'));},function(){feedback(_('Copy failed. Select and copy the address manually.','sysdashboard'));});
  }
  var addressState={};
- function updateAddresses(key,device,addresses){
+ function updateAddresses(key,device,addresses,emptyLabel){
   var previous=addressState[key]||{},host=refs[key],cell=addressCells[key];
   var signature=JSON.stringify([selected,!!device,addresses]);if(signature===previous.signature)return;
   if(addressMoreKey===key)closeAddressMore();
   var scrollTop=previous.device===selected?host.scrollTop:0;
   addressState[key]={signature:signature,device:selected};if(cell)cell.addresses=addresses;host.replaceChildren();
   host.classList.add('hd-address-list');
-  if(!addresses.length)text(host,device?_('Not assigned','sysdashboard'):_('Device unavailable','sysdashboard'));
+  if(!addresses.length)text(host,emptyLabel||(device?_('Not assigned','sysdashboard'):_('Device unavailable','sysdashboard')));
   addresses.forEach(function(entry,index){
    var tag=entry.networks.length?entry.networks.join(', ')+' · ':'',label=tag+entry.address;
    host.appendChild(E('div',{class:index?'hd-address-extra':'',title:label},[
@@ -534,6 +534,10 @@ return view.extend({
    else cell.more.removeAttribute('title');
   }
   host.scrollTop=scrollTop;
+ }
+ function updateDns(servers,resolverLabel){
+  var entries=servers.map(function(address){return {address:address,networks:resolverLabel?[resolverLabel]:[]};});
+  updateAddresses('dns',true,entries,_('Unavailable','sysdashboard'));
  }
 var publicIPv4=null,publicIPv4Pending=null,publicIPv4Fetched=0,publicIPv4State='';
 function applyPublicIPv4(address){
@@ -1308,8 +1312,8 @@ function updatePorts(names,devices,ifs,zones){
  var names=sortPorts(d[9]||[],devices,ifs);
  updatePorts(names,devices,ifs,d[12]);
 
- var networks=deviceNetworks(selected,devices,ifs),related=ifs.filter(function(i){return networks.includes(i.interface);});var dns=[];related.forEach(function(i){dns=dns.concat(i['dns-server']||[]);});dns=dns.filter(Boolean);var dnsLabel='';if(!dns.length){dns=d[5].split('\n').filter(function(l){return /^\s*nameserver\s/.test(l);}).map(function(l){return l.trim().split(/\s+/)[1];}).filter(Boolean);dnsLabel=dns.length?' '+_('(system resolver)','sysdashboard'):'';}
- updateAddresses('ipv4',dev,deviceAddresses(selected,devices,ifs,4));updateAddresses('ipv6',dev,deviceAddresses(selected,devices,ifs,6));text(refs.dns,dns.length?Array.from(new Set(dns)).join(', ')+dnsLabel:_('Unavailable','sysdashboard'));renderPublicIPv4();
+ var networks=deviceNetworks(selected,devices,ifs),related=ifs.filter(function(i){return networks.includes(i.interface);});var dns=[];related.forEach(function(i){dns=dns.concat(i['dns-server']||[]);});dns=dns.filter(Boolean);var dnsLabel='';if(!dns.length){dns=d[5].split('\n').filter(function(l){return /^\s*nameserver\s/.test(l);}).map(function(l){return l.trim().split(/\s+/)[1];}).filter(Boolean);dnsLabel=dns.length?_('(system resolver)','sysdashboard'):'';}
+ updateAddresses('ipv4',dev,deviceAddresses(selected,devices,ifs,4));updateAddresses('ipv6',dev,deviceAddresses(selected,devices,ifs,6));updateDns(Array.from(new Set(dns)),dnsLabel);renderPublicIPv4();
  var sec=info.uptime||0,uptimeText=sec>=86400?_('%sd %sh %sm','sysdashboard').format(Math.floor(sec/86400),Math.floor(sec%86400/3600),Math.floor(sec%3600/60)):_('%sh %sm','sysdashboard').format(Math.floor(sec/3600),Math.floor(sec%3600/60));
  text(refs.uptime,uptimeText);var board=d[3]||{},model=typeof board.model==='string'?board.model.replace(/\s*\([^)]*\)\s*$/,'').trim():'';text(refs.model,model||_('Unavailable','sysdashboard'));refs.model.title=board.model||model;var kernel=typeof board.kernel==='string'?board.kernel.trim():'';text(refs.kernel,kernel||_('Unavailable','sysdashboard'));var state=connectionState(dev);text(refs.connection,state.label);refs.connection.className='hd-stat hd-connection-status hd-status-'+state.kind;text(glance,state.label);
  }
