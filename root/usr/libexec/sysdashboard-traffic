@@ -3,7 +3,6 @@
 import { readfile, glob, popen, basename, dirname, writefile } from 'fs';
 import { connect } from 'ubus';
 import { init, timer, run } from 'uloop';
-import { ceil, floor } from 'math';
 
 const PERIOD = 1000;
 const VITAL_PERIOD = 2000;
@@ -209,10 +208,14 @@ let object = bus.publish('sysdashboard', {
    // Long windows would ship thousands of one-second samples. Coalesce them
    // into at most MAX_POINTS buckets, keeping the highest up/down rate inside
    // each bucket so peaks survive the reduction.
-   let bucket = max(PERIOD, ceil((span > 0 ? span : TRAFFIC_WINDOW) / MAX_POINTS / PERIOD) * PERIOD);
+   // ucode-mod-math on OpenWrt 24.10 does not export ceil()/floor(), so use
+   // the built-in int() truncation for these non-negative integer operations.
+   let points = (span > 0 ? span : TRAFFIC_WINDOW) / MAX_POINTS / PERIOD;
+   let whole = int(points);
+   let bucket = max(PERIOD, (whole + (points > whole ? 1 : 0)) * PERIOD);
    let reduced = [];
    for (let sample in rows) {
-    let slot = floor((sample.mono - (length(rows) ? rows[0].mono : sample.mono)) / bucket);
+    let slot = int((sample.mono - (length(rows) ? rows[0].mono : sample.mono)) / bucket);
     let last = length(reduced) ? reduced[-1] : null;
     if (last && last.slot == slot) {
      if (sample.up != null) last.up = last.up == null ? sample.up : max(last.up, sample.up);

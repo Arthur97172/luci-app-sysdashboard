@@ -118,7 +118,7 @@ function loadTraffic(data,choice,window){
  return Promise.all([L.resolveDefault(trafficRPC(device,typeof window==='number'?window:TRAFFIC_WINDOW_MS),null),loadDocker(),loadZones(),loadWireless()]).then(function(results){return data.slice(0,10).concat(results);});
 }
 // Generated from Makefile; generate-version.sh refreshes this on build/deploy.
-var VERSION='1.0.0'; // @sysdashboard-version
+var VERSION='1.0.1'; // @sysdashboard-version
 var NS='http://www.w3.org/2000/svg', WINDOW_MS=5*60*1000, TRAFFIC_WINDOW_MS=1*60*1000;
 var TRAFFIC_WINDOWS=[[60000,_('1 min','sysdashboard')],[300000,_('5 min','sysdashboard')],[600000,_('10 min','sysdashboard')],[1800000,_('30 min','sysdashboard')],[3600000,_('1 hour','sysdashboard')]];
 function savedWindow(){
